@@ -442,12 +442,24 @@ function getInicioSemana(fecha){
   return d;
 }
 
+function descansoAlmuerzo(fechaStr, salidaStr){
+  // Resta 1h de almuerzo: Lun-Jue siempre; Vie solo si salida > 15:00
+  const dia=new Date(fechaStr+'T12:00:00').getDay(); // 1=Lun ... 5=Vie, 6=Sáb
+  if(dia>=1&&dia<=4) return 1; // Lun-Jue siempre
+  if(dia===5&&salidaStr){ // Viernes
+    const[h]=salidaStr.split(':').map(Number);
+    const minSal=Number(salidaStr.split(':')[0])*60+Number(salidaStr.split(':')[1]);
+    if(minSal>15*60) return 1;
+  }
+  return 0;
+}
 function calcHorasRegistro(r, fechaStr){
   if(r.novedad) return 0;
   if(r.hora_entrada_custom&&r.hora_salida_custom){
     const[h1,m1]=r.hora_entrada_custom.split(':').map(Number);
     const[h2,m2]=r.hora_salida_custom.split(':').map(Number);
-    return Math.max(0,(h2*60+m2-h1*60-m1)/60);
+    const bruto=Math.max(0,(h2*60+m2-h1*60-m1)/60);
+    return Math.max(0,bruto-descansoAlmuerzo(fechaStr,r.hora_salida_custom));
   }
   const turno=turnos.find(t=>t.id===r.turno_id);
   if(!turno) return 0;
@@ -455,7 +467,8 @@ function calcHorasRegistro(r, fechaStr){
     const h=horarioNormal(new Date(fechaStr+'T12:00:00'));
     const[h1,m1]=h.entrada.split(':').map(Number);
     const[h2,m2]=h.salida.split(':').map(Number);
-    return Math.max(0,(h2*60+m2-h1*60-m1)/60);
+    const bruto=Math.max(0,(h2*60+m2-h1*60-m1)/60);
+    return Math.max(0,bruto-descansoAlmuerzo(fechaStr,h.salida));
   }
   const[h1,m1]=turno.hora_entrada.split(':').map(Number);
   const[h2,m2]=turno.hora_salida.split(':').map(Number);
@@ -486,7 +499,7 @@ async function loadProgramacion(){
   (semData||[]).forEach(r=>{
     if(!semanaHoras[r.colaborador_id]) semanaHoras[r.colaborador_id]=0;
     semanaHoras[r.colaborador_id]+=calcHorasRegistro(r,r.fecha);
-    // Segunda jornada si hay CC2
+    // Segunda jornada si hay CC2 (no descuenta almuerzo — ya fue en la primera)
     if(r.hora_entrada_custom2&&r.hora_salida_custom2){
       const[h1,m1]=r.hora_entrada_custom2.split(':').map(Number);
       const[h2,m2]=r.hora_salida_custom2.split(':').map(Number);
