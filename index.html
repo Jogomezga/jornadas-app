@@ -393,6 +393,20 @@ const MONTHS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto',
 const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const DAYS_S=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
+
+// Trae TODAS las filas de una consulta (Supabase devuelve máximo 1000 por petición)
+async function fetchTodas(armar){
+  const paso=1000;let todas=[],ini=0;
+  while(true){
+    const{data,error}=await armar().range(ini,ini+paso-1);
+    if(error)return{data:null,error};
+    todas=todas.concat(data||[]);
+    if(!data||data.length<paso)break;
+    ini+=paso;
+  }
+  return{data:todas,error:null};
+}
+
 function horarioNormal(fecha){
   const dia=fecha.getDay();
   if(dia===5)return{entrada:'07:00',salida:'16:00',label:'Viernes: 7:00 - 4:00 p.m.'};
@@ -773,7 +787,7 @@ function closeExcelRangoOutside(e){if(e.target===document.getElementById('modal-
 async function generarExcelRango(){
   const desde=document.getElementById('excel-desde').value,hasta=document.getElementById('excel-hasta').value;
   if(!desde||!hasta){showToast('Selecciona ambas fechas');return;}if(desde>hasta){showToast('Fecha inicial debe ser menor');return;}showToast('Generando Excel...');
-  const{data,error}=await sb.from('programacion').select('fecha,colaborador_id,novedad,hora_entrada_custom,hora_salida_custom,hora_entrada_custom2,hora_salida_custom2,turno:turno_id(nombre,hora_entrada,hora_salida),cc1:centro_costo_id(codigo,nombre),cc2:centro_costo_id2(codigo,nombre)').gte('fecha',desde).lte('fecha',hasta).order('fecha');
+  const{data,error}=await fetchTodas(()=>sb.from('programacion').select('fecha,colaborador_id,novedad,hora_entrada_custom,hora_salida_custom,hora_entrada_custom2,hora_salida_custom2,turno:turno_id(nombre,hora_entrada,hora_salida),cc1:centro_costo_id(codigo,nombre),cc2:centro_costo_id2(codigo,nombre)').gte('fecha',desde).lte('fecha',hasta).order('fecha').order('id'));
   if(error){showToast('Error: '+error.message);return;}if(!data||!data.length){showToast('No hay programación en ese rango');return;}
   // Calcula horario correcto según día de semana para turno Normal
   function calcHorarioExcel(fecha, turno, entradaC, salidaC){
@@ -805,7 +819,7 @@ function closeFICOutside(e){if(e.target===document.getElementById('modal-fic'))d
 async function generarFIC(){
   const desde=document.getElementById('fic-desde').value,hasta=document.getElementById('fic-hasta').value,centroSel=document.getElementById('fic-centro').value;
   if(!desde||!hasta){showToast('Selecciona ambas fechas');return;}if(desde>hasta){showToast('Fecha inicial debe ser menor');return;}showToast('Generando FIC...');
-  const{data,error}=await sb.from('programacion').select('colaborador_id,centro_costo_id,centro_costo_id2').gte('fecha',desde).lte('fecha',hasta).is('novedad',null);
+  const{data,error}=await fetchTodas(()=>sb.from('programacion').select('colaborador_id,centro_costo_id,centro_costo_id2').gte('fecha',desde).lte('fecha',hasta).is('novedad',null).order('id'));
   if(error){showToast('Error: '+error.message);return;}if(!data||!data.length){showToast('No hay programación en ese rango');return;}
   const mapa={};
   data.forEach(r=>{[r.centro_costo_id,r.centro_costo_id2].forEach(cid=>{if(!cid)return;if(centroSel&&String(cid)!==centroSel)return;if(!mapa[cid])mapa[cid]=new Set();mapa[cid].add(r.colaborador_id);});});
@@ -843,9 +857,9 @@ async function generarQuincena(){
   const hasta=`${anio}-${String(mes+1).padStart(2,'0')}-${String(ultimoDia).padStart(2,'0')}`;
   showToast('Generando reporte mensual...');
 
-  const{data,error}=await sb.from('programacion')
+  const{data,error}=await fetchTodas(()=>sb.from('programacion')
     .select('fecha,colaborador_id,centro_costo_id,centro_costo_id2,novedad')
-    .gte('fecha',desde).lte('fecha',hasta).is('novedad',null);
+    .gte('fecha',desde).lte('fecha',hasta).is('novedad',null).order('id'));
   if(error){showToast('Error: '+error.message);return;}
   if(!data||!data.length){showToast('No hay programación en ese mes');return;}
 
