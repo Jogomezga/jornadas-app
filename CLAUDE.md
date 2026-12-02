@@ -11,14 +11,15 @@ App web para **programar la jornada diaria** de los colaboradores: qué turno ti
 - La URL y la llave `anon` están al inicio del `<script>` (`SUPABASE_URL`, `SUPABASE_KEY`). Es el **mismo proyecto Supabase** que usa Control-asistencia.
 - Tablas que usa: `colaboradores`, `centros_costo` (proyectos), `turnos`, `programacion`.
 - `programacion` tiene una fila por `fecha + colaborador_id` (los upsert usan `onConflict: 'fecha,colaborador_id'`). Campos clave: `turno_id`, `centro_costo_id`, `centro_costo_id2` (día repartido entre dos proyectos), `hora_entrada_custom`/`hora_salida_custom` (y `...2` para el segundo bloque), `novedad`.
-- Ruta logística: tablas `ruta_logistica_dia` (una fila por `fecha`: vehículo, conductor, observaciones) y `ruta_logistica_paradas` (trayectos del día con `orden`, `hora_estimada`, `origen`, `destino`, `tipo` recogida/entrega; `lugar` se llena con el destino por compatibilidad). Se crean con `sql/001_ruta_logistica.sql` y `sql/002_ruta_conductor_y_trayectos.sql` (ejecutar en el SQL Editor de Supabase). Control-asistencia no las usa.
-- Vehículo y conductor se eligen de listas fijas (`VEHICULOS_RUTA`, `CONDUCTORES_RUTA` en `index.html`) o "Otro" con texto libre; ambos se guardan como texto (`vehiculo`, `conductor`). `conductor_id` quedó en desuso.
+- Ruta logística: tabla `ruta_logistica_paradas` (trayectos del día con `orden`, `hora_estimada`, `origen`, `destino`, `vehiculo`, `conductor`, `tipo` recogida/entrega, `direccion`, `centro_costo_id`, `material`; `lugar` se llena con el destino por compatibilidad). Migraciones en `sql/001…003` (ejecutar en el SQL Editor de Supabase). Control-asistencia no la usa.
+- Vehículo y conductor van **por trayecto** y se eligen de listas fijas (`VEHICULOS_RUTA`, `CONDUCTORES_RUTA` en `index.html`) o "Otro" con texto libre; se guardan como texto.
+- En desuso (se conservan en la base, la app ya no las usa): tabla `ruta_logistica_dia` y columnas `contacto`/`observaciones` de los trayectos.
 - Supabase devuelve máximo 1000 filas por consulta: para rangos grandes usar `fetchTodas()`.
 - ⚠️ Cambiar nombres de tablas o columnas rompe también Control-asistencia.
 
 ## Pestañas
 - **Programar**: asignar turno/proyecto/novedad por colaborador o por proyecto; repetir la programación de otro día; PDF del día.
-- **Ruta**: ruta logística del día (recogida y entrega de material): vehículo, conductor y tantos trayectos como se necesiten (hora, origen, destino, material...). Sale también en el PDF del día.
+- **Ruta**: ruta logística del día (recogida y entrega de material): tantos trayectos como se necesiten, cada uno con hora, origen, destino, vehículo, conductor, tipo y material. Sale también en el PDF del día.
 - **Reporte**: resumen del día por proyecto.
 - **Proyectos**: crear, editar, activar/desactivar centros de costo.
 - **Equipo**: crear y activar/desactivar colaboradores (se desactivan, no se borran, para conservar historial).

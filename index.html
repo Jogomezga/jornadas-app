@@ -202,13 +202,8 @@
     </div>
     <div class="view" id="view-ruta">
       <div id="ruta-aviso"></div>
-      <div class="report-card">
-        <div class="ruta-head">🚚 Ruta de recogida y entrega <span id="ruta-fecha-lbl"></span></div>
-        <div class="form-group"><label class="form-label">Vehículo</label><select class="form-input" id="ruta-vehiculo" onchange="cambioOpcionRuta('ruta-vehiculo')"></select><input class="form-input" id="ruta-vehiculo-otro" placeholder="Escribe el vehículo y la placa" style="display:none;margin-top:6px" onchange="guardarRutaDia()"></div>
-        <div class="form-group"><label class="form-label">Conductor</label><select class="form-input" id="ruta-conductor" onchange="cambioOpcionRuta('ruta-conductor')"></select><input class="form-input" id="ruta-conductor-otro" placeholder="Escribe el nombre del conductor" style="display:none;margin-top:6px" onchange="guardarRutaDia()"></div>
-        <div class="form-group" style="margin-bottom:0"><label class="form-label">Observaciones generales</label><textarea class="form-input" id="ruta-obs" rows="2" placeholder="Ej: Llevar carretilla y eslingas" onchange="guardarRutaDia()"></textarea></div>
-      </div>
-      <div class="section-title">Trayectos del día (en orden)</div>
+      <div class="ruta-head">🚚 Ruta de recogida y entrega <span id="ruta-fecha-lbl"></span></div>
+      <div class="section-title" style="margin-top:4px">Trayectos del día (en orden)</div>
       <div id="ruta-paradas"><div class="loading"><div class="spinner"></div></div></div>
       <button class="add-btn" onclick="abrirParada(null)">＋ Agregar trayecto (hora, origen y destino)</button>
       <button class="pdf-btn" onclick="exportPDFDia()" style="margin-top:0">📄 PDF programación del día (incluye la ruta)</button>
@@ -416,6 +411,8 @@
     <div class="form-group"><label class="form-label">Hora</label><input class="form-input" type="time" id="parada-hora"></div>
     <div class="form-group"><label class="form-label">Origen</label><input class="form-input" id="parada-origen" placeholder="Ej: Bodega SAV"></div>
     <div class="form-group"><label class="form-label">Destino</label><input class="form-input" id="parada-destino" placeholder="Ej: Ferretería XYZ, obra..."></div>
+    <div class="form-group"><label class="form-label">Vehículo</label><select class="form-input" id="parada-vehiculo" onchange="cambioOpcionRuta('parada-vehiculo')"></select><input class="form-input" id="parada-vehiculo-otro" placeholder="Escribe el vehículo y la placa" style="display:none;margin-top:6px"></div>
+    <div class="form-group"><label class="form-label">Conductor</label><select class="form-input" id="parada-conductor" onchange="cambioOpcionRuta('parada-conductor')"></select><input class="form-input" id="parada-conductor-otro" placeholder="Escribe el nombre del conductor" style="display:none;margin-top:6px"></div>
     <div class="section-title">Tipo</div>
     <div class="shift-grid">
       <div class="shift-opt" id="pt-recogida" onclick="setTipoParada('recogida')"><div class="shift-opt-name">📦 Recogida</div><div class="shift-opt-time">Traer material</div></div>
@@ -424,8 +421,6 @@
     <div class="form-group" style="margin-top:12px"><label class="form-label">Proyecto relacionado (opcional)</label><select class="form-input" id="parada-proyecto"></select></div>
     <div class="form-group"><label class="form-label">Dirección del destino</label><input class="form-input" id="parada-direccion" placeholder="Ej: Cra 50 # 30-20, Itagüí"></div>
     <div class="form-group"><label class="form-label">Material</label><textarea class="form-input" id="parada-material" rows="2" placeholder="Ej: 20 tubos PVC 4&quot;, 10 bultos de cemento"></textarea></div>
-    <div class="form-group"><label class="form-label">Contacto</label><input class="form-input" id="parada-contacto" placeholder="Nombre / teléfono"></div>
-    <div class="form-group"><label class="form-label">Observaciones</label><input class="form-input" id="parada-obs" placeholder="Ej: Pedido #1234, pagar contra entrega"></div>
     <button class="btn btn-primary" onclick="guardarParada()">✓ Guardar trayecto</button>
     <button class="btn btn-danger" id="btn-parada-eliminar" onclick="eliminarParada()" style="display:none">✕ Eliminar trayecto</button>
   </div>
@@ -1075,7 +1070,7 @@ async function apGuardar(){
 }
 
 // RUTA LOGÍSTICA (recogida y entrega de material)
-let rutaDia=null,rutaParadas=[],paradaEditId=null,paradaTipo='recogida';
+let rutaParadas=[],paradaEditId=null,paradaTipo='recogida';
 const TIPO_PARADA={recogida:'📦 Recogida',entrega:'🏗️ Entrega'};
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function hhmm(t){return t?String(t).slice(0,5):'';}
@@ -1083,7 +1078,6 @@ function hhmm(t){return t?String(t).slice(0,5):'';}
 const VEHICULOS_RUTA=['Carro Camioneta D-Max - Placa MNE883','Moto Boxer - Placa RKU50G'];
 const CONDUCTORES_RUTA=['Oscar Muñoz','Camilo Restrepo','Edwin Lopez'];
 const OPCION_OTRO='__otro__';
-function conductorRuta(d){if(!d)return'';return d.conductor||(d.conductor_id?nombreColab(d.conductor_id):'');}
 function llenarOpcionRuta(id,opciones,valor){
   const sel=document.getElementById(id),otro=document.getElementById(id+'-otro');
   sel.innerHTML='<option value="">— Sin asignar —</option>'+opciones.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')+`<option value="${OPCION_OTRO}">Otro (escribir)…</option>`;
@@ -1099,23 +1093,21 @@ function valorOpcionRuta(id){
 }
 function cambioOpcionRuta(id){
   const otro=document.getElementById(id+'-otro');
-  if(document.getElementById(id).value===OPCION_OTRO){otro.style.display='block';otro.focus();if(otro.value.trim())guardarRutaDia();return;}
-  otro.style.display='none';guardarRutaDia();
+  const esOtro=document.getElementById(id).value===OPCION_OTRO;
+  otro.style.display=esOtro?'block':'none';
+  if(esOtro)otro.focus();
 }
 function destinoDe(p){return p.destino||p.lugar||'';} // trayectos viejos solo tienen "lugar"
 function errorRuta(error){
-  // Si faltan las columnas nuevas (conductor, origen, destino) es porque no se ejecutó la migración 002
-  if(/column/i.test(error.message)&&/conductor|origen|destino/.test(error.message))showToast('Falta ejecutar sql/002_ruta_conductor_y_trayectos.sql en Supabase');
+  // Si faltan las columnas vehiculo/conductor en los trayectos es porque no se ejecutó la migración 003
+  if(/column/i.test(error.message)&&/vehiculo|conductor/.test(error.message))showToast('Falta ejecutar sql/003_ruta_vehiculo_conductor_por_trayecto.sql en Supabase');
   else showToast('Error: '+error.message);
 }
 function etiquetaProyecto(id){const c=centrosTodos.find(x=>x.id===id);return c?c.codigo+' - '+c.nombre:'';}
 
 async function fetchRuta(key){
-  const[{data:dia,error:e1},{data:par,error:e2}]=await Promise.all([
-    sb.from('ruta_logistica_dia').select('*').eq('fecha',key).maybeSingle(),
-    sb.from('ruta_logistica_paradas').select('*').eq('fecha',key).order('orden').order('creado_en')
-  ]);
-  return{dia:dia||null,paradas:par||[],error:e1||e2||null};
+  const{data,error}=await sb.from('ruta_logistica_paradas').select('*').eq('fecha',key).order('orden').order('creado_en');
+  return{paradas:data||[],error:error||null};
 }
 
 async function loadRuta(){
@@ -1127,25 +1119,13 @@ async function loadRuta(){
   const aviso=document.getElementById('ruta-aviso');
   if(r.error){
     aviso.innerHTML=`<div class="aviso-ruta"><b>⚠️ No se pudo cargar la ruta.</b><br>${esc(r.error.message)}<br>Si es la primera vez, falta crear las tablas en Supabase: ejecutar <b>sql/001_ruta_logistica.sql</b> en el SQL Editor.</div>`;
-    rutaDia=null;rutaParadas=[];
+    rutaParadas=[];
     document.getElementById('ruta-paradas').innerHTML='';
     return;
   }
   aviso.innerHTML='';
-  rutaDia=r.dia;rutaParadas=r.paradas;
-  // Conductor: colaboradores activos (+ el asignado aunque esté inactivo)
-  llenarOpcionRuta('ruta-vehiculo',VEHICULOS_RUTA,rutaDia?.vehiculo);
-  llenarOpcionRuta('ruta-conductor',CONDUCTORES_RUTA,conductorRuta(rutaDia));
-  document.getElementById('ruta-obs').value=rutaDia?.observaciones||'';
+  rutaParadas=r.paradas;
   renderParadas();
-}
-
-async function guardarRutaDia(){
-  const v=id=>document.getElementById(id).value.trim()||null;
-  const fila={fecha:dateKey(currentDate),vehiculo:valorOpcionRuta('ruta-vehiculo'),conductor:valorOpcionRuta('ruta-conductor'),conductor_id:null,observaciones:v('ruta-obs'),actualizado_en:new Date().toISOString()};
-  const{data,error}=await sb.from('ruta_logistica_dia').upsert(fila,{onConflict:'fecha'}).select().single();
-  if(error){errorRuta(error);return;}
-  rutaDia=data;showToast('✓ Datos de la ruta guardados');
 }
 
 function renderParadas(){
@@ -1153,11 +1133,10 @@ function renderParadas(){
   if(!rutaParadas.length){cont.innerHTML='<div class="empty" style="padding:24px">Aún no hay trayectos para este día.</div>';return;}
   cont.innerHTML=rutaParadas.map((p,i)=>{
     const det=[];
+    if(p.vehiculo||p.conductor)det.push('🚗 '+[p.vehiculo,p.conductor].filter(Boolean).map(esc).join(' · 👤 '));
     if(p.direccion)det.push('📍 '+esc(p.direccion));
     if(p.centro_costo_id)det.push('🏗️ '+esc(etiquetaProyecto(p.centro_costo_id)));
     if(p.material)det.push('📦 '+esc(p.material));
-    if(p.contacto)det.push('📞 '+esc(p.contacto));
-    if(p.observaciones)det.push('📝 '+esc(p.observaciones));
     return`<div class="stop-card ${p.tipo}" onclick="abrirParada('${p.id}')">
       <div class="stop-num">${i+1}</div>
       <div class="stop-info">
@@ -1204,8 +1183,9 @@ function abrirParada(id){
   document.getElementById('parada-direccion').value=p?.direccion||'';
   document.getElementById('parada-material').value=p?.material||'';
   document.getElementById('parada-hora').value=hhmm(p?.hora_estimada);
-  document.getElementById('parada-contacto').value=p?.contacto||'';
-  document.getElementById('parada-obs').value=p?.observaciones||'';
+  // Vehículo y conductor: los del trayecto, o los del trayecto anterior para uno nuevo
+  llenarOpcionRuta('parada-vehiculo',VEHICULOS_RUTA,p?p.vehiculo:ultimo?.vehiculo);
+  llenarOpcionRuta('parada-conductor',CONDUCTORES_RUTA,p?p.conductor:ultimo?.conductor);
   document.getElementById('btn-parada-eliminar').style.display=p?'block':'none';
   document.getElementById('modal-parada').classList.add('open');
 }
@@ -1220,7 +1200,7 @@ async function guardarParada(){
   if(!origen){showToast('Indica el origen del trayecto');return;}
   if(!destino){showToast('Indica el destino del trayecto');return;}
   // "lugar" se llena con el destino para no romper registros ni consultas anteriores
-  const fila={tipo:paradaTipo,origen,destino,lugar:destino,centro_costo_id:proyecto,direccion:v('parada-direccion'),material:v('parada-material'),hora_estimada:v('parada-hora'),contacto:v('parada-contacto'),observaciones:v('parada-obs')};
+  const fila={tipo:paradaTipo,origen,destino,lugar:destino,centro_costo_id:proyecto,direccion:v('parada-direccion'),material:v('parada-material'),hora_estimada:v('parada-hora'),vehiculo:valorOpcionRuta('parada-vehiculo'),conductor:valorOpcionRuta('parada-conductor')};
   let res;
   if(paradaEditId){
     res=await sb.from('ruta_logistica_paradas').update(fila).eq('id',paradaEditId).select().single();
@@ -1248,28 +1228,18 @@ async function eliminarParada(){
 
 // Sección de la ruta en el PDF del día. Devuelve la nueva posición y.
 function pdfRuta(doc,y,ruta,W,margin){
-  const d=ruta.dia||{};
-  const hayDia=d.vehiculo||d.conductor||d.conductor_id||d.hora_salida||d.punto_partida||d.observaciones;
-  if(!hayDia&&!ruta.paradas.length)return y;
+  if(!ruta.paradas.length)return y;
   const ancho=W-margin*2;
   const espacio=alto=>{if(y+alto>280){doc.addPage();y=margin;}};
   espacio(30);y+=4;
   doc.setFillColor(219,234,254);doc.rect(margin,y,ancho,8,'F');doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(29,78,216);
   doc.text('RUTA LOGISTICA - RECOGIDA Y ENTREGA DE MATERIAL',margin+2,y+5.5);doc.setTextColor(0,0,0);y+=12;
-  const campo=(etq,val)=>{if(!val)return;const lineas=doc.splitTextToSize(String(val),ancho-32);espacio(lineas.length*4.5+1);doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(80,80,80);doc.text(etq,margin+2,y);doc.setFont('helvetica','normal');doc.setTextColor(0,0,0);doc.text(lineas,margin+30,y);y+=lineas.length*4.5+0.5;};
-  campo('Vehiculo:',d.vehiculo);
-  campo('Conductor:',conductorRuta(d));
-  campo('Salida:',[hhmm(d.hora_salida),d.punto_partida].filter(Boolean).join(' - desde '));
-  campo('Observaciones:',d.observaciones);
-  if(hayDia)y+=2;
-  if(!ruta.paradas.length){espacio(6);doc.setFontSize(9);doc.setTextColor(140,140,140);doc.text('Sin trayectos programados.',margin+2,y);doc.setTextColor(0,0,0);return y+6;}
   ruta.paradas.forEach((p,i)=>{
     const det=[];
+    if(p.vehiculo||p.conductor)det.push([p.vehiculo?'Vehiculo: '+p.vehiculo:'',p.conductor?'Conductor: '+p.conductor:''].filter(Boolean).join('   |   '));
     if(p.direccion)det.push('Direccion del destino: '+p.direccion);
     if(p.centro_costo_id)det.push('Proyecto: '+etiquetaProyecto(p.centro_costo_id));
     if(p.material)det.push('Material: '+p.material);
-    if(p.contacto)det.push('Contacto: '+p.contacto);
-    if(p.observaciones)det.push('Obs: '+p.observaciones);
     const lineas=det.flatMap(t=>doc.splitTextToSize(t,ancho-12));
     const titulo=doc.splitTextToSize((i+1)+'. '+(p.hora_estimada?hhmm(p.hora_estimada)+'  ':'')+(p.tipo==='entrega'?'ENTREGA':'RECOGIDA')+':  '+(p.origen?p.origen+'  ->  ':'')+destinoDe(p),ancho-8);
     const alto=titulo.length*4.8+lineas.length*4.2+3;
@@ -1289,10 +1259,8 @@ async function generarPDFBlob(){
   const key=dateKey(currentDate);
   const[{data:dataProg},rutaRes]=await Promise.all([sb.from('programacion').select('*').eq('fecha',key),fetchRuta(key)]);
   const data=dataProg||[];
-  const ruta=rutaRes.error?{dia:null,paradas:[]}:rutaRes; // si las tablas de ruta no existen, el PDF sale igual sin esa sección
-  const d0=ruta.dia||{};
-  const hayRuta=ruta.paradas.length>0||!!(d0.vehiculo||d0.conductor||d0.conductor_id||d0.hora_salida||d0.punto_partida||d0.observaciones);
-  if(!data.length&&!hayRuta)return null;
+  const ruta=rutaRes.error?{paradas:[]}:rutaRes; // si la tabla de ruta falla, el PDF sale igual sin esa sección
+  if(!data.length&&!ruta.paradas.length)return null;
   const grupos={},novedades=[];
   data.forEach(r=>{
     const colab=colaboradoresTodos.find(c=>c.id===r.colaborador_id);const doc_id=colab?.documento||'';
