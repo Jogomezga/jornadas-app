@@ -418,7 +418,11 @@
       <div class="shift-opt" id="pt-recogida" onclick="setTipoParada('recogida')"><div class="shift-opt-name">📦 Recogida</div><div class="shift-opt-time">Traer material</div></div>
       <div class="shift-opt" id="pt-entrega" onclick="setTipoParada('entrega')"><div class="shift-opt-name">🏗️ Entrega</div><div class="shift-opt-time">Llevar material</div></div>
     </div>
-    <div class="form-group" style="margin-top:12px"><label class="form-label">Proyecto relacionado (opcional)</label><select class="form-input" id="parada-proyecto"></select></div>
+    <div class="form-group" style="margin-top:12px"><label class="form-label">Proyecto relacionado (opcional)</label>
+      <div class="time-hint" id="parada-proyecto-sel" style="margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px"></div>
+      <input class="search-input" id="parada-proyecto-search" placeholder="🔍 Buscar proyecto por código o nombre..." oninput="renderProyectoParada()">
+      <div class="cc-list" id="parada-proyecto-list"></div>
+    </div>
     <div class="form-group"><label class="form-label">Dirección del destino</label><input class="form-input" id="parada-direccion" placeholder="Ej: Cra 50 # 30-20, Itagüí"></div>
     <div class="form-group"><label class="form-label">Material</label><textarea class="form-input" id="parada-material" rows="2" placeholder="Ej: 20 tubos PVC 4&quot;, 10 bultos de cemento"></textarea></div>
     <button class="btn btn-primary" onclick="guardarParada()">✓ Guardar trayecto</button>
@@ -1174,8 +1178,9 @@ function abrirParada(id){
   document.getElementById('parada-sub').textContent='Ruta del '+DAYS[currentDate.getDay()].toLowerCase()+' '+currentDate.getDate()+' de '+MONTHS[currentDate.getMonth()];
   setTipoParada(p?.tipo||'recogida');
   const proys=centrosTodos.filter(c=>c.activo||c.id===p?.centro_costo_id).sort((a,b)=>a.codigo.localeCompare(b.codigo));
-  document.getElementById('parada-proyecto').innerHTML='<option value="">— Ninguno —</option>'+proys.map(c=>`<option value="${c.id}">${esc(c.codigo+' - '+c.nombre)}</option>`).join('');
-  document.getElementById('parada-proyecto').value=p?.centro_costo_id??'';
+  paradaProyectos=proys;paradaProyecto=p?.centro_costo_id??null;
+  document.getElementById('parada-proyecto-search').value='';
+  renderProyectoParada();
   // Un trayecto nuevo arranca donde terminó el anterior
   const ultimo=rutaParadas[rutaParadas.length-1];
   document.getElementById('parada-origen').value=p?(p.origen||''):(ultimo?destinoDe(ultimo):'Bodega SAV');
@@ -1189,11 +1194,23 @@ function abrirParada(id){
   document.getElementById('btn-parada-eliminar').style.display=p?'block':'none';
   document.getElementById('modal-parada').classList.add('open');
 }
+// Proyecto del trayecto: lista con buscador (igual que en Programar)
+let paradaProyectos=[],paradaProyecto=null;
+function renderProyectoParada(){
+  const q=(document.getElementById('parada-proyecto-search').value||'').toLowerCase().trim();
+  const lista=paradaProyectos.filter(c=>!q||c.codigo.toLowerCase().includes(q)||c.nombre.toLowerCase().includes(q))
+    .sort((a,b)=>b.codigo.localeCompare(a.codigo,undefined,{numeric:true})).slice(0,80);
+  document.getElementById('parada-proyecto-list').innerHTML=lista.map(c=>`<div class="cc-item ${c.id===paradaProyecto?'sel':''}" onclick="selProyectoParada(${c.id})"><span class="cc-code">${esc(c.codigo)}</span><span>${esc(c.nombre)}</span></div>`).join('')||'<div style="padding:12px;text-align:center;font-size:13px;color:#9CA3AF">Sin resultados</div>';
+  const sel=document.getElementById('parada-proyecto-sel');
+  if(paradaProyecto){sel.style.display='flex';sel.innerHTML=`<span>✓ ${esc(etiquetaProyecto(paradaProyecto))}</span><button class="icon-btn" title="Quitar proyecto" onclick="selProyectoParada(null)">✕</button>`;}
+  else sel.style.display='none';
+}
+function selProyectoParada(id){paradaProyecto=(id===paradaProyecto)?null:id;renderProyectoParada();}
 function closeParadaOutside(e){if(e.target===document.getElementById('modal-parada'))document.getElementById('modal-parada').classList.remove('open');}
 
 async function guardarParada(){
   const v=id=>document.getElementById(id).value.trim()||null;
-  const proyecto=v('parada-proyecto')?Number(v('parada-proyecto')):null;
+  const proyecto=paradaProyecto;
   const origen=v('parada-origen');
   let destino=v('parada-destino');
   if(!destino&&proyecto){const c=centrosTodos.find(x=>x.id===proyecto);destino=c?'Obra '+c.nombre:null;}
