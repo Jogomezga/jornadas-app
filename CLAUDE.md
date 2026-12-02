@@ -25,7 +25,7 @@ App web para **programar la jornada diaria** de los colaboradores: qué turno ti
 - Turnos especiales por nombre: `Normal` y `Nocturno` (funciones `horarioNormal()` y `horarioNocturno()`).
 - Normal: Lun–Jue 07:00–16:30, Vie 07:00–16:00, Sáb/Dom extra 07:00–16:30.
 - Nocturno: 20:00–05:30, viernes 20:00–05:00.
-- Se descuenta 1 h de almuerzo de lunes a viernes (`descansoAlmuerzo()`).
+- Descuento de 1 h de almuerzo (`descansoAlmuerzo()`): desde 2026-11-03 se descuenta **todos los días**, incluidos sábado y domingo (igual que Control-asistencia); antes de esa fecha, solo de lunes a viernes.
 - Control-asistencia tiene su propia versión de estas reglas (horario vigente desde 2026-11-03). Si cambia el horario de la compañía, revisar ambas apps.
 
 ## Forma de trabajo

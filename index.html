@@ -462,8 +462,12 @@ function getInicioSemana(fecha){
   return d;
 }
 
+const FECHA_DESCANSO_TODOS_LOS_DIAS='2026-11-03';
 function descansoAlmuerzo(fechaStr){
-  // Descuenta 1h de almuerzo en días hábiles Lun-Vie (salida >= 16:00 en todos)
+  // Desde el 2026-11-03 (nuevo horario) se descuenta 1h de descanso TODOS los días,
+  // incluidos sábado y domingo (igual que en Control-asistencia).
+  if(fechaStr>=FECHA_DESCANSO_TODOS_LOS_DIAS)return 1;
+  // Antes: 1h de almuerzo solo en días hábiles Lun-Vie (salida >= 16:00 en todos)
   const dia=new Date(fechaStr+'T12:00:00').getDay();
   return (dia>=1&&dia<=5)?1:0; // Lun=1 ... Vie=5; Sáb/Dom extras = sin descuento
 }
