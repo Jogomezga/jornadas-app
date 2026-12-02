@@ -139,6 +139,25 @@
   .novedad-name { font-size: 12px; font-weight: 600; color: var(--gray-700); }
   .novedad-opt.sel .novedad-name { color: var(--warning); }
   .badge-novedad { background: #FEF3C7; color: #92400E; }
+  /* Ruta logística */
+  .ruta-head { font-size: 14px; font-weight: 700; color: var(--gray-700); margin-bottom: 10px; }
+  .ruta-head span { font-weight: 500; color: var(--gray-400); font-size: 12px; }
+  .ruta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  textarea.form-input { resize: vertical; min-height: 44px; font-family: inherit; }
+  .stop-card { display: flex; gap: 10px; align-items: flex-start; background: white; border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 12px; margin-bottom: 8px; cursor: pointer; }
+  .stop-card.recogida { border-left: 3px solid #2563EB; }
+  .stop-card.entrega { border-left: 3px solid var(--warning); }
+  .stop-num { width: 28px; height: 28px; border-radius: 50%; background: var(--gray-100); color: var(--gray-700); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .stop-info { flex: 1; min-width: 0; }
+  .stop-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tipo-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .tipo-badge.recogida { background: #DBEAFE; color: #1D4ED8; }
+  .tipo-badge.entrega { background: var(--warning-light); color: #92400E; }
+  .stop-hora { font-size: 11px; color: var(--gray-500); font-weight: 500; }
+  .stop-lugar { font-size: 14px; font-weight: 600; margin-top: 4px; word-break: break-word; }
+  .stop-det { font-size: 12px; color: var(--gray-500); margin-top: 2px; word-break: break-word; }
+  .stop-move { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .aviso-ruta { padding: 12px; background: var(--danger-light); color: #7F1D1D; border-radius: var(--radius); font-size: 12px; line-height: 1.5; margin-bottom: 10px; }
   .av0{background:#EEF2FF;color:#4338CA} .av1{background:#D1FAE5;color:#065F46} .av2{background:#FEF3C7;color:#92400E} .av3{background:#FCE7F3;color:#9D174D} .av4{background:#E0F2FE;color:#0C4A6E} .av5{background:#F0FDF4;color:#14532D}
 </style>
 </head>
@@ -160,6 +179,7 @@
   </div>
   <div class="tabs">
     <div class="tab active" onclick="switchTab('prog')"><span class="tab-icon">📅</span>Programar</div>
+    <div class="tab" onclick="switchTab('ruta')"><span class="tab-icon">🚚</span>Ruta</div>
     <div class="tab" onclick="switchTab('report')"><span class="tab-icon">📊</span>Reporte</div>
     <div class="tab" onclick="switchTab('proyectos')"><span class="tab-icon">🏗️</span>Proyectos</div>
     <div class="tab" onclick="switchTab('equipo')"><span class="tab-icon">👥</span>Equipo</div>
@@ -179,6 +199,23 @@
         <input class="search-input" id="proyecto-prog-search" placeholder="🔍 Buscar proyecto por código o nombre..." oninput="renderProyectoProg()" style="margin-bottom:10px">
       </div>
       <div id="proyecto-prog-list" style="display:none"></div>
+    </div>
+    <div class="view" id="view-ruta">
+      <div id="ruta-aviso"></div>
+      <div class="report-card">
+        <div class="ruta-head">🚚 Ruta de recogida y entrega <span id="ruta-fecha-lbl"></span></div>
+        <div class="form-group"><label class="form-label">Vehículo</label><input class="form-input" id="ruta-vehiculo" placeholder="Ej: Camioneta NPR - placa ABC123" onchange="guardarRutaDia()"></div>
+        <div class="form-group"><label class="form-label">Conductor</label><select class="form-input" id="ruta-conductor" onchange="guardarRutaDia()"></select></div>
+        <div class="ruta-grid">
+          <div class="form-group"><label class="form-label">Hora de salida</label><input class="form-input" type="time" id="ruta-hora-salida" onchange="guardarRutaDia()"></div>
+          <div class="form-group"><label class="form-label">Sale desde</label><input class="form-input" id="ruta-partida" placeholder="Ej: Bodega SAV" onchange="guardarRutaDia()"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0"><label class="form-label">Observaciones generales</label><textarea class="form-input" id="ruta-obs" rows="2" placeholder="Ej: Llevar carretilla y eslingas" onchange="guardarRutaDia()"></textarea></div>
+      </div>
+      <div class="section-title">Paradas en orden</div>
+      <div id="ruta-paradas"><div class="loading"><div class="spinner"></div></div></div>
+      <button class="add-btn" onclick="abrirParada(null)">＋ Agregar parada (recogida o entrega)</button>
+      <button class="pdf-btn" onclick="exportPDFDia()" style="margin-top:0">📄 PDF programación del día (incluye la ruta)</button>
     </div>
     <div class="view" id="view-report">
       <div class="month-nav">
@@ -371,6 +408,31 @@
     <input class="search-input" id="ap-colab-search" placeholder="🔍 Buscar colaborador..." oninput="apRenderColabList()">
     <div class="cc-list" id="ap-colab-list" style="max-height:280px"></div>
     <button class="btn btn-primary" onclick="apGuardar()" style="margin-top:10px">✓ Guardar asignaciones</button>
+  </div>
+</div>
+
+<!-- MODAL PARADA DE RUTA -->
+<div class="modal-backdrop" id="modal-parada" onclick="closeParadaOutside(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="parada-title">Nueva parada</div>
+    <div class="modal-sub" id="parada-sub"></div>
+    <div class="section-title">Tipo</div>
+    <div class="shift-grid">
+      <div class="shift-opt" id="pt-recogida" onclick="setTipoParada('recogida')"><div class="shift-opt-name">📦 Recogida</div><div class="shift-opt-time">Traer material</div></div>
+      <div class="shift-opt" id="pt-entrega" onclick="setTipoParada('entrega')"><div class="shift-opt-name">🏗️ Entrega</div><div class="shift-opt-time">Llevar material</div></div>
+    </div>
+    <div class="form-group" style="margin-top:12px"><label class="form-label">Lugar / proveedor</label><input class="form-input" id="parada-lugar" placeholder="Ej: Ferretería XYZ, Bodega SAV, obra..."></div>
+    <div class="form-group"><label class="form-label">Proyecto relacionado (opcional)</label><select class="form-input" id="parada-proyecto"></select></div>
+    <div class="form-group"><label class="form-label">Dirección</label><input class="form-input" id="parada-direccion" placeholder="Ej: Cra 50 # 30-20, Itagüí"></div>
+    <div class="form-group"><label class="form-label">Material</label><textarea class="form-input" id="parada-material" rows="2" placeholder="Ej: 20 tubos PVC 4&quot;, 10 bultos de cemento"></textarea></div>
+    <div class="ruta-grid">
+      <div class="form-group"><label class="form-label">Hora estimada</label><input class="form-input" type="time" id="parada-hora"></div>
+      <div class="form-group"><label class="form-label">Contacto</label><input class="form-input" id="parada-contacto" placeholder="Nombre / teléfono"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Observaciones</label><input class="form-input" id="parada-obs" placeholder="Ej: Pedido #1234, pagar contra entrega"></div>
+    <button class="btn btn-primary" onclick="guardarParada()">✓ Guardar parada</button>
+    <button class="btn btn-danger" id="btn-parada-eliminar" onclick="eliminarParada()" style="display:none">✕ Eliminar parada</button>
   </div>
 </div>
 
@@ -608,12 +670,13 @@ function scrollToNext(savedIdx){
   },300);
 }
 
-function changeDate(d){currentDate.setDate(currentDate.getDate()+d);updateDateLabels();loadProgramacion();}
+function changeDate(d){currentDate.setDate(currentDate.getDate()+d);updateDateLabels();loadProgramacion();if(document.getElementById('view-ruta').classList.contains('active'))loadRuta();}
 
 function switchTab(t){
-  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['prog','report','proyectos','equipo'][i]===t));
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['prog','ruta','report','proyectos','equipo'][i]===t));
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   document.getElementById('view-'+t).classList.add('active');
+  if(t==='ruta')loadRuta();
   if(t==='report')loadReport();
   if(t==='proyectos')renderProyectos();
   if(t==='equipo')renderEquipo();
@@ -1016,9 +1079,194 @@ async function apGuardar(){
   await loadProgramacion();if(progMode==='proyecto')renderProyectoProg();
 }
 
+// RUTA LOGÍSTICA (recogida y entrega de material)
+let rutaDia=null,rutaParadas=[],paradaEditId=null,paradaTipo='recogida';
+const TIPO_PARADA={recogida:'📦 Recogida',entrega:'🏗️ Entrega'};
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function hhmm(t){return t?String(t).slice(0,5):'';}
+function etiquetaProyecto(id){const c=centrosTodos.find(x=>x.id===id);return c?c.codigo+' - '+c.nombre:'';}
+
+async function fetchRuta(key){
+  const[{data:dia,error:e1},{data:par,error:e2}]=await Promise.all([
+    sb.from('ruta_logistica_dia').select('*').eq('fecha',key).maybeSingle(),
+    sb.from('ruta_logistica_paradas').select('*').eq('fecha',key).order('orden').order('creado_en')
+  ]);
+  return{dia:dia||null,paradas:par||[],error:e1||e2||null};
+}
+
+async function loadRuta(){
+  const key=dateKey(currentDate);
+  document.getElementById('ruta-fecha-lbl').textContent='· '+DAYS[currentDate.getDay()]+' '+currentDate.getDate()+' de '+MONTHS[currentDate.getMonth()];
+  document.getElementById('ruta-paradas').innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  const r=await fetchRuta(key);
+  if(key!==dateKey(currentDate))return; // la fecha cambió mientras cargaba
+  const aviso=document.getElementById('ruta-aviso');
+  if(r.error){
+    aviso.innerHTML=`<div class="aviso-ruta"><b>⚠️ No se pudo cargar la ruta.</b><br>${esc(r.error.message)}<br>Si es la primera vez, falta crear las tablas en Supabase: ejecutar <b>sql/001_ruta_logistica.sql</b> en el SQL Editor.</div>`;
+    rutaDia=null;rutaParadas=[];
+    document.getElementById('ruta-paradas').innerHTML='';
+    return;
+  }
+  aviso.innerHTML='';
+  rutaDia=r.dia;rutaParadas=r.paradas;
+  // Conductor: colaboradores activos (+ el asignado aunque esté inactivo)
+  const opciones=colaboradoresTodos.filter(c=>c.activo||c.id===rutaDia?.conductor_id);
+  document.getElementById('ruta-conductor').innerHTML='<option value="">— Sin asignar —</option>'+opciones.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+  document.getElementById('ruta-conductor').value=rutaDia?.conductor_id??'';
+  document.getElementById('ruta-vehiculo').value=rutaDia?.vehiculo||'';
+  document.getElementById('ruta-hora-salida').value=hhmm(rutaDia?.hora_salida);
+  document.getElementById('ruta-partida').value=rutaDia?.punto_partida||'';
+  document.getElementById('ruta-obs').value=rutaDia?.observaciones||'';
+  renderParadas();
+}
+
+async function guardarRutaDia(){
+  const v=id=>document.getElementById(id).value.trim()||null;
+  const fila={fecha:dateKey(currentDate),vehiculo:v('ruta-vehiculo'),conductor_id:v('ruta-conductor')?Number(v('ruta-conductor')):null,hora_salida:v('ruta-hora-salida'),punto_partida:v('ruta-partida'),observaciones:v('ruta-obs'),actualizado_en:new Date().toISOString()};
+  const{data,error}=await sb.from('ruta_logistica_dia').upsert(fila,{onConflict:'fecha'}).select().single();
+  if(error){showToast('Error: '+error.message);return;}
+  rutaDia=data;showToast('✓ Datos de la ruta guardados');
+}
+
+function renderParadas(){
+  const cont=document.getElementById('ruta-paradas');
+  if(!rutaParadas.length){cont.innerHTML='<div class="empty" style="padding:24px">Aún no hay paradas para este día.</div>';return;}
+  cont.innerHTML=rutaParadas.map((p,i)=>{
+    const det=[];
+    if(p.direccion)det.push('📍 '+esc(p.direccion));
+    if(p.centro_costo_id)det.push('🏗️ '+esc(etiquetaProyecto(p.centro_costo_id)));
+    if(p.material)det.push('📦 '+esc(p.material));
+    if(p.contacto)det.push('📞 '+esc(p.contacto));
+    if(p.observaciones)det.push('📝 '+esc(p.observaciones));
+    return`<div class="stop-card ${p.tipo}" onclick="abrirParada('${p.id}')">
+      <div class="stop-num">${i+1}</div>
+      <div class="stop-info">
+        <div class="stop-top"><span class="tipo-badge ${p.tipo}">${TIPO_PARADA[p.tipo]||esc(p.tipo)}</span>${p.hora_estimada?`<span class="stop-hora">🕐 ${hhmm(p.hora_estimada)}</span>`:''}</div>
+        <div class="stop-lugar">${esc(p.lugar)}</div>
+        ${det.map(d=>`<div class="stop-det">${d}</div>`).join('')}
+      </div>
+      <div class="stop-move">
+        <button class="icon-btn" title="Subir" onclick="event.stopPropagation();moverParada(${i},-1)" ${i===0?'disabled style="opacity:.3"':''}>▲</button>
+        <button class="icon-btn" title="Bajar" onclick="event.stopPropagation();moverParada(${i},1)" ${i===rutaParadas.length-1?'disabled style="opacity:.3"':''}>▼</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function moverParada(i,d){
+  const j=i+d;if(j<0||j>=rutaParadas.length)return;
+  [rutaParadas[i],rutaParadas[j]]=[rutaParadas[j],rutaParadas[i]];
+  // Renumerar todas las que no coincidan con su posición
+  const cambios=rutaParadas.map((p,idx)=>({p,idx})).filter(({p,idx})=>p.orden!==idx);
+  cambios.forEach(({p,idx})=>p.orden=idx);
+  renderParadas();
+  const res=await Promise.all(cambios.map(({p,idx})=>sb.from('ruta_logistica_paradas').update({orden:idx}).eq('id',p.id)));
+  const err=res.find(r=>r.error);
+  if(err){showToast('Error: '+err.error.message);loadRuta();}
+}
+
+function setTipoParada(t){paradaTipo=t;['recogida','entrega'].forEach(x=>document.getElementById('pt-'+x).classList.toggle('sel',x===t));}
+function abrirParada(id){
+  const p=id?rutaParadas.find(x=>x.id===id):null;
+  if(id&&!p)return;
+  if(!p&&document.getElementById('ruta-aviso').innerHTML){showToast('Primero hay que crear las tablas de la ruta en Supabase');return;}
+  paradaEditId=p?p.id:null;
+  document.getElementById('parada-title').textContent=p?'Editar parada':'Nueva parada';
+  document.getElementById('parada-sub').textContent='Ruta del '+DAYS[currentDate.getDay()].toLowerCase()+' '+currentDate.getDate()+' de '+MONTHS[currentDate.getMonth()];
+  setTipoParada(p?.tipo||'recogida');
+  const proys=centrosTodos.filter(c=>c.activo||c.id===p?.centro_costo_id).sort((a,b)=>a.codigo.localeCompare(b.codigo));
+  document.getElementById('parada-proyecto').innerHTML='<option value="">— Ninguno —</option>'+proys.map(c=>`<option value="${c.id}">${esc(c.codigo+' - '+c.nombre)}</option>`).join('');
+  document.getElementById('parada-proyecto').value=p?.centro_costo_id??'';
+  document.getElementById('parada-lugar').value=p?.lugar||'';
+  document.getElementById('parada-direccion').value=p?.direccion||'';
+  document.getElementById('parada-material').value=p?.material||'';
+  document.getElementById('parada-hora').value=hhmm(p?.hora_estimada);
+  document.getElementById('parada-contacto').value=p?.contacto||'';
+  document.getElementById('parada-obs').value=p?.observaciones||'';
+  document.getElementById('btn-parada-eliminar').style.display=p?'block':'none';
+  document.getElementById('modal-parada').classList.add('open');
+}
+function closeParadaOutside(e){if(e.target===document.getElementById('modal-parada'))document.getElementById('modal-parada').classList.remove('open');}
+
+async function guardarParada(){
+  const v=id=>document.getElementById(id).value.trim()||null;
+  const proyecto=v('parada-proyecto')?Number(v('parada-proyecto')):null;
+  let lugar=v('parada-lugar');
+  if(!lugar&&proyecto){const c=centrosTodos.find(x=>x.id===proyecto);lugar=c?'Obra '+c.nombre:null;}
+  if(!lugar){showToast('Indica el lugar o proveedor');return;}
+  const fila={tipo:paradaTipo,lugar,centro_costo_id:proyecto,direccion:v('parada-direccion'),material:v('parada-material'),hora_estimada:v('parada-hora'),contacto:v('parada-contacto'),observaciones:v('parada-obs')};
+  let res;
+  if(paradaEditId){
+    res=await sb.from('ruta_logistica_paradas').update(fila).eq('id',paradaEditId).select().single();
+  }else{
+    fila.fecha=dateKey(currentDate);
+    fila.orden=rutaParadas.reduce((m,p)=>Math.max(m,p.orden+1),0);
+    res=await sb.from('ruta_logistica_paradas').insert(fila).select().single();
+  }
+  if(res.error){showToast('Error: '+res.error.message);return;}
+  if(paradaEditId){const idx=rutaParadas.findIndex(x=>x.id===paradaEditId);if(idx>=0)rutaParadas[idx]=res.data;}
+  else rutaParadas.push(res.data);
+  document.getElementById('modal-parada').classList.remove('open');
+  renderParadas();showToast(paradaEditId?'✓ Parada actualizada':'✓ Parada agregada');
+}
+
+async function eliminarParada(){
+  if(!paradaEditId)return;
+  if(!confirm('¿Eliminar esta parada de la ruta?'))return;
+  const{error}=await sb.from('ruta_logistica_paradas').delete().eq('id',paradaEditId);
+  if(error){showToast('Error: '+error.message);return;}
+  rutaParadas=rutaParadas.filter(x=>x.id!==paradaEditId);
+  document.getElementById('modal-parada').classList.remove('open');
+  renderParadas();showToast('Parada eliminada');
+}
+
+// Sección de la ruta en el PDF del día. Devuelve la nueva posición y.
+function pdfRuta(doc,y,ruta,W,margin){
+  const d=ruta.dia||{};
+  const hayDia=d.vehiculo||d.conductor_id||d.hora_salida||d.punto_partida||d.observaciones;
+  if(!hayDia&&!ruta.paradas.length)return y;
+  const ancho=W-margin*2;
+  const espacio=alto=>{if(y+alto>280){doc.addPage();y=margin;}};
+  espacio(30);y+=4;
+  doc.setFillColor(219,234,254);doc.rect(margin,y,ancho,8,'F');doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(29,78,216);
+  doc.text('RUTA LOGISTICA - RECOGIDA Y ENTREGA DE MATERIAL',margin+2,y+5.5);doc.setTextColor(0,0,0);y+=12;
+  const campo=(etq,val)=>{if(!val)return;const lineas=doc.splitTextToSize(String(val),ancho-32);espacio(lineas.length*4.5+1);doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(80,80,80);doc.text(etq,margin+2,y);doc.setFont('helvetica','normal');doc.setTextColor(0,0,0);doc.text(lineas,margin+30,y);y+=lineas.length*4.5+0.5;};
+  campo('Vehiculo:',d.vehiculo);
+  campo('Conductor:',d.conductor_id?nombreColab(d.conductor_id):'');
+  campo('Salida:',[hhmm(d.hora_salida),d.punto_partida].filter(Boolean).join(' - desde '));
+  campo('Observaciones:',d.observaciones);
+  if(hayDia)y+=2;
+  if(!ruta.paradas.length){espacio(6);doc.setFontSize(9);doc.setTextColor(140,140,140);doc.text('Sin paradas programadas.',margin+2,y);doc.setTextColor(0,0,0);return y+6;}
+  ruta.paradas.forEach((p,i)=>{
+    const det=[];
+    if(p.direccion)det.push('Direccion: '+p.direccion);
+    if(p.centro_costo_id)det.push('Proyecto: '+etiquetaProyecto(p.centro_costo_id));
+    if(p.material)det.push('Material: '+p.material);
+    if(p.contacto)det.push('Contacto: '+p.contacto);
+    if(p.observaciones)det.push('Obs: '+p.observaciones);
+    const lineas=det.flatMap(t=>doc.splitTextToSize(t,ancho-12));
+    const titulo=doc.splitTextToSize((i+1)+'. '+(p.tipo==='entrega'?'ENTREGA':'RECOGIDA')+(p.hora_estimada?' ('+hhmm(p.hora_estimada)+')':'')+' - '+p.lugar,ancho-8);
+    const alto=titulo.length*4.8+lineas.length*4.2+3;
+    espacio(alto);
+    const[r,g,b]=p.tipo==='entrega'?[217,119,6]:[37,99,235];
+    doc.setFillColor(r,g,b);doc.rect(margin,y-3.5,1.2,alto-1.5,'F');
+    doc.setFontSize(9.5);doc.setFont('helvetica','bold');doc.setTextColor(r,g,b);doc.text(titulo,margin+4,y);y+=titulo.length*4.8;
+    doc.setFontSize(8.5);doc.setFont('helvetica','normal');doc.setTextColor(70,70,70);
+    lineas.forEach(l=>{doc.text(l,margin+8,y);y+=4.2;});
+    doc.setTextColor(0,0,0);y+=3;
+  });
+  return y;
+}
+
 // PDF
 async function generarPDFBlob(){
-  const key=dateKey(currentDate);const{data}=await sb.from('programacion').select('*').eq('fecha',key);if(!data||!data.length)return null;
+  const key=dateKey(currentDate);
+  const[{data:dataProg},rutaRes]=await Promise.all([sb.from('programacion').select('*').eq('fecha',key),fetchRuta(key)]);
+  const data=dataProg||[];
+  const ruta=rutaRes.error?{dia:null,paradas:[]}:rutaRes; // si las tablas de ruta no existen, el PDF sale igual sin esa sección
+  const d0=ruta.dia||{};
+  const hayRuta=ruta.paradas.length>0||!!(d0.vehiculo||d0.conductor_id||d0.hora_salida||d0.punto_partida||d0.observaciones);
+  if(!data.length&&!hayRuta)return null;
   const grupos={},novedades=[];
   data.forEach(r=>{
     const colab=colaboradoresTodos.find(c=>c.id===r.colaborador_id);const doc_id=colab?.documento||'';
@@ -1040,10 +1288,11 @@ async function generarPDFBlob(){
   if(novedades.length>0){if(y>250){doc.addPage();y=margin;}y+=4;doc.setFillColor(254,243,199);doc.rect(margin,y,W-margin*2,8,'F');doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(146,64,14);doc.text('NOVEDADES DEL DIA',margin+2,y+5.5);doc.setTextColor(0,0,0);y+=10;
     const gn={vacaciones:[],incapacidad:[],permiso:[]};novedades.forEach(n=>{if(gn[n.novedad])gn[n.novedad].push({nombre:n.nombre,documento:n.documento});});
     Object.entries(gn).forEach(([tipo,items])=>{if(!items.length)return;if(y>265){doc.addPage();y=margin;}doc.setFontSize(9.5);doc.setFont('helvetica','bold');doc.setTextColor(146,64,14);doc.text({vacaciones:'Vacaciones',incapacidad:'Incapacidad',permiso:'Permiso'}[tipo]+':',margin+2,y);doc.setTextColor(0,0,0);y+=6;items.forEach(item=>{if(y>270){doc.addPage();y=margin;}doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text('  '+item.nombre,margin+4,y);doc.setFontSize(7.5);doc.setTextColor(140,140,140);doc.text('CC '+(item.documento||'—'),W-margin-38,y);doc.setTextColor(0,0,0);y+=6;});y+=2;});}
+  y=pdfRuta(doc,y,ruta,W,margin);
   doc.setFontSize(8);doc.setTextColor(150,150,150);doc.text('Generado por Jornadas App',margin,290);return doc.output('blob');
 }
 
-async function exportPDFDia(){showToast('Generando PDF...');const blob=await generarPDFBlob();if(!blob){showToast('No hay programación para este día');return;}const key=dateKey(currentDate);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='programacion_'+key+'.pdf';a.click();URL.revokeObjectURL(url);showToast('✓ PDF descargado');}
+async function exportPDFDia(){showToast('Generando PDF...');const blob=await generarPDFBlob();if(!blob){showToast('No hay programación ni ruta para este día');return;}const key=dateKey(currentDate);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='programacion_'+key+'.pdf';a.click();URL.revokeObjectURL(url);showToast('✓ PDF descargado');}
 
 // REPORTE
 async function loadReport(){
